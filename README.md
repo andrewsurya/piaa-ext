@@ -2,7 +2,7 @@
 
 **A training-free recipe for open-vocabulary multi-label recognition, built on PIAA (ICML 2026).**
 
-CVPDL 2026 final project (National Taiwan University). We reproduce *[CLS] is Not Enough: Multi-Label Recognition via Patch-Level Inference and Adaptive Aggregation* ([paper](https://arxiv.org/abs/2605.25821), [code](https://github.com/akang-wang/PIAA)), fix two reproducibility problems, and improve it in three training-free ways, at about 2–5.5× PIAA's cost.
+CVPDL 2026 final project (National Taiwan University). We reproduce *[CLS] is Not Enough: Multi-Label Recognition via Patch-Level Inference and Adaptive Aggregation* ([paper](https://arxiv.org/abs/2605.25821), [code](https://github.com/akang-wang/PIAA)), fix two reproducibility problems, and improve it in three training-free ways, at about 1.4–3.3× PIAA's cost.
 
 - **Results:** [`results/versions.json`](results/versions.json) (ours, each improvement alone) and [`results/final_report.json`](results/final_report.json) (the optional extension with test-time crops).
 - **Report:** [`report/main.pdf`](report/main.pdf), 8 pages, IEEE format. *It still presents the version with test-time crops as the main result; it is being revised to match this README.*
@@ -21,10 +21,10 @@ Test mAP (%). Every choice is made on **training labels only**, and each test se
 | PIAA (paper) | 92.5 | 92.2 | 73.2 | 50.6 | 1× |
 | PIAA + EVA02-L/14 (paper rebuttal) | 93.6 | 93.7 | 80.1 | 49.8 | – |
 | PIAA, batch-fixed, temperatures on train (our baseline B0) | 92.73 | 92.35 | 73.54 | 50.65 | 1× |
-| **Ours** | **94.96** | **94.71** | **80.17** | **56.38** | **≈2–5.5×** |
+| **Ours** | **94.96** | **94.71** | **80.17** | **56.38** | **≈1.4–3.3×** |
 | Δ vs. B0 [95% CI] | +2.23 [1.92, 2.53] | +2.36 [2.10, 2.64] | +6.63 [6.43, 6.80] | +5.73 [5.17, 6.10] | |
 
-Cost: time per image relative to PIAA, end to end (JPEG to scores) on one RTX 4090: PIAA 712 img/s; ours 335 img/s with SigLIP2 as the only extra encoder (the configuration chosen on VOC and COCO, 2×) and 129 img/s with all three (NUS-WIDE, 5.5×); with the 60 crops 15.8 img/s (45×) (`tools/bench_e2e.py`, [`results/bench_e2e.json`](results/bench_e2e.json)). PIAA alone is bound by JPEG decoding and varies between runs: a second run gave PIAA 471, ours 335 and 142, crops 15.8 img/s, i.e. 1.4×, 3.3× and 30× ([`results/bench_e2e_rerun.json`](results/bench_e2e_rerun.json)).
+Cost: time per image relative to PIAA, end to end (JPEG to scores, 2000 COCO test images) on one RTX 4090: PIAA 471 img/s; ours 335 img/s with SigLIP2 as the only extra encoder (the configuration chosen on VOC and COCO, 1.4×) and 142 img/s with all three (NUS-WIDE, 3.3×); with the 60 crops 15.8 img/s (30×) (`tools/bench_e2e.py`, [`results/bench_e2e.json`](results/bench_e2e.json)). PIAA alone is bound by JPEG decoding and its speed varies between runs; an earlier run measured it at 712 img/s, which would make the ratios 2.1×, 5.5× and 45× ([`results/bench_e2e_run1.json`](results/bench_e2e_run1.json)).
 
 **Each improvement on its own** (each selected on training labels from B0, like ours):
 
@@ -73,8 +73,8 @@ With much more compute, PIAA's classifier can also look closer and wider: 30 gri
 
 | Test mAP | VOC2007 | VOC2012 | COCO | NUS-WIDE | Cost |
 |---|---|---|---|---|---|
-| Ours | 94.96 | 94.71 | 80.17 | 56.38 | ≈2–5.5× |
-| Ours + 60 test-time crops | 96.32 | 96.31 | 85.68 | 57.08 | ≈45× |
+| Ours | 94.96 | 94.71 | 80.17 | 56.38 | ≈1.4–3.3× |
+| Ours + 60 test-time crops | 96.32 | 96.31 | 85.68 | 57.08 | ≈30× |
 | Δ from the crops [95% CI] | +1.36 [1.10, 1.62] | +1.60 [1.38, 1.81] | +5.50 [5.36, 5.63] | +0.65 [0.45, 0.86] | |
 
 It is not just more pixels: at equal compute, one high-resolution pass makes PIAA worse, while crops help (PIAA's classifier alone, temperatures on train, SC-CLIP throughput only; [`results/compute_matched_voc07.json`](results/compute_matched_voc07.json) and [`_coco`](results/compute_matched_coco.json), from an exploratory script not included in this package; the crop rows are from an earlier 14-crop version):
