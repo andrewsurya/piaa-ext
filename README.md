@@ -21,10 +21,14 @@ Test mAP (%). Every choice is made on **training labels only**, and each test se
 | PIAA (paper) | 92.5 | 92.2 | 73.2 | 50.6 | 1× |
 | PIAA + EVA02-L/14 (paper rebuttal) | 93.6 | 93.7 | 80.1 | 49.8 | – |
 | PIAA, batch-fixed, temperatures on train (our baseline B0) | 92.73 | 92.35 | 73.54 | 50.65 | 1× |
-| **Ours** | **94.96** | **94.71** | **80.17** | **56.38** | **≈1.4–3.3×** |
-| Δ vs. B0 [95% CI] | +2.23 [1.92, 2.53] | +2.36 [2.10, 2.64] | +6.63 [6.43, 6.80] | +5.73 [5.17, 6.10] | |
+| **Ours, SigLIP2 only** | **94.96** | **94.71** | **80.17** | 55.56 | **1.4×** |
+| Δ vs. B0 [95% CI] | +2.23 [1.92, 2.53] | +2.36 [2.10, 2.64] | +6.63 [6.43, 6.80] | +4.91 [4.30, 5.38] | |
+| **Ours, all encoders** | 94.68 | 94.38 | 79.84 | **56.26** | **3.3×** |
+| Δ vs. B0 [95% CI] | +1.95 [1.68, 2.21] | +2.04 [1.81, 2.28] | +6.30 [6.12, 6.45] | +5.61 [5.09, 6.02] | |
 
-Cost: time per image relative to PIAA. Which extra encoders ours uses is chosen per dataset on training labels: SigLIP2 alone on VOC and COCO, all three on NUS-WIDE. Measured, end to end (JPEG to scores, 2000 COCO test images) on one RTX 4090: PIAA 471 img/s; ours 335 img/s with SigLIP2 only (1.4×) and 142 img/s with all three (3.3×); with the 60 crops 15.8 img/s (30×) (`tools/bench_e2e.py`, [`results/bench_e2e.json`](results/bench_e2e.json)). PIAA alone is bound by JPEG decoding and its speed varies between runs; an earlier run measured it at 712 img/s, which would make the ratios 2.1×, 5.5× and 45× ([`results/bench_e2e_run1.json`](results/bench_e2e_run1.json)).
+The two rows differ only in the whole-image ([CLS]) encoders: SigLIP2 alone, or B/16, CLIP-L/14, EVA02-L/14 and SigLIP2 with equal weights; everything else is chosen on training labels as usual ([`results/versions.json`](results/versions.json), `light_sig` and `light_all3`). The cheaper one is better on VOC and COCO; all encoders help only on NUS-WIDE, whose labels are mostly scenes and concepts (+0.7 mAP). When the encoders are also chosen on training labels, which is what "ours" means in the rest of this README, the choice is SigLIP2 alone on VOC and COCO and all encoders on NUS-WIDE, where the search ends slightly higher (56.38, +5.73 [5.17, 6.10]; with the weights free from the start, its coordinate ascent reaches a better training optimum).
+
+Cost: time per image relative to PIAA, end to end (JPEG to scores, 2000 COCO test images) on one RTX 4090: PIAA 471 img/s; ours 335 img/s with SigLIP2 only (1.4×) and 142 img/s with all encoders (3.3×); with the 60 crops 15.8 img/s (30×) (`tools/bench_e2e.py`, [`results/bench_e2e.json`](results/bench_e2e.json)). PIAA alone is bound by JPEG decoding and its speed varies between runs; an earlier run measured it at 712 img/s, which would make the ratios 2.1×, 5.5× and 45× ([`results/bench_e2e_run1.json`](results/bench_e2e_run1.json)).
 
 **Each improvement on its own** (each selected on training labels from B0, like ours):
 
@@ -133,6 +137,7 @@ python -m piaa_ext extract  --dataset voc07   # single-scale features and [CLS] 
 python -m piaa_ext crops    --dataset voc07   # the 60-crop pass
 python -m piaa_ext evaluate --dataset voc07   # full version (with crops): ladder / alone / leave-one-out -> results/final_report.json
 python -m piaa_ext versions --dataset voc07   # ours (no crops) and each improvement alone -> results/versions.json
+python -m piaa_ext versions --dataset voc07 --variants light_sig light_all3   # ours with the encoders fixed
 # or: python -m piaa_ext all --dataset voc07 voc12 coco nus
 ```
 Crop pass time on an RTX 4090: about 10 minutes per VOC dataset, 2 hours on COCO and 3 hours on NUS-WIDE. The evaluation takes between 6 and 30 minutes per dataset, `versions` a few minutes.

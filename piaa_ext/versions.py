@@ -9,12 +9,16 @@ Improvement groups (evaluate.GROUPS):
 Variants, each selected from the baseline B0 like evaluate's "alone" rows:
   i1, i2, i3, i4   one group on its own (i4 = the crops)
   light            1 + 2 + 3, no crops anywhere (no grid crops, no local [CLS], no local SigLIP2 views)
+  light_sig        light with the [CLS] ensemble fixed to SigLIP2 alone          (the cheapest light configuration)
+  light_all3       light with the [CLS] ensemble fixed to B/16, CLIP-L/14, EVA02-L and SigLIP2 equally
+                   (light chooses its ensemble weights on train: SigLIP2 alone on VOC/COCO, all equally on NUS-WIDE)
 Compared with B0 and with the full version (the ladder's last row, $PIAA_CACHE/preds_final/<ds>.pt from `evaluate`).
 The light version only uses view 0 of the crop cache, i.e. PIAA's single 224 px centre view.
 "full" is recomputed from the saved fp16 predictions (and used for the paired CIs); "full_report" is the fp32 value in
 results/final_report.json (they differ by at most 0.05 mAP).
 
-  python -m piaa_ext versions --dataset voc07 voc12 coco nus   -> results/versions.json, $PIAA_CACHE/preds_versions/<ds>.pt
+  python -m piaa_ext versions --dataset voc07 voc12 coco nus [--variants light_sig light_all3]
+      -> results/versions.json, $PIAA_CACHE/preds_versions/<ds>.pt
 """
 import json
 import os
@@ -26,12 +30,29 @@ from .config import CACHE, RESULTS
 from .metrics import mAP
 
 PRED = os.path.join(CACHE, "preds_versions")
+LIGHT = {"text", "bank", "ens", "head", "xi", "es"}
 VARIANTS = {"i1": ({"bank"}, True), "i2": ({"text", "ens", "head"}, True), "i3": ({"xi", "es"}, True),
-            "i4": ({"views", "full", "local"}, False), "light": ({"text", "bank", "ens", "head", "xi", "es"}, True)}
+            "i4": ({"views", "full", "local"}, False), "light": (LIGHT, True)}
+FIXED = {"light_sig": (LIGHT, True, (0, 0, 0, 1)), "light_all3": (LIGHT, True, (0.25, 0.25, 0.25, 0.25))}
+
+
+def search_fixed(D, unl, start, w4):
+    """Search with the [CLS] ensemble forced on and its weights (B/16, L/14, EVA02, SigLIP2) fixed to w4."""
+    w0, ax = ev.W4, ev.axis_options
+
+    def forced(D_, unlocked):
+        o = ax(D_, unlocked)
+        o["ens"] = [True]
+        return o
+    ev.W4, ev.axis_options = [w4], forced
+    try:
+        return ev.Search(D).run(unl, start)
+    finally:
+        ev.W4, ev.axis_options = w0, ax
 
 
 @torch.no_grad()
-def run(ds):
+def run(ds, names=None):
     D = ev.Data(ds)
     y = D.Y["test"]
     nb = 1000 if y.shape[0] < 10000 else 200
@@ -44,11 +65,16 @@ def run(ds):
         res["full_report"] = json.load(open(rep))[ds]["ladder"]["es"]["test"]
     preds = {}
     print(f"{ds} B0 {res['B0']:.2f} full {res['full']:.2f}", flush=True)
-    for name, (unl, no_crops) in VARIANTS.items():
+    todo = {n: v + (None,) for n, v in VARIANTS.items()}
+    todo.update(FIXED)
+    for name, (unl, no_crops, w4) in todo.items():
+        if names is not None and name not in names or names is None and name in FIXED:
+            continue
         sv = ev.SV_NAMES
         if no_crops:
             ev.SV_NAMES = ("cached",)  # SigLIP2 global view only
-        Z, cfg, _ = ev.Search(D).run(unl, b0c)  # fresh memo: the SigLIP2 grid differs
+        # fresh memo per variant: the SigLIP2 grid differs
+        Z, cfg, _ = ev.Search(D).run(unl, b0c) if w4 is None else search_fixed(D, unl, b0c, w4)
         ev.SV_NAMES = sv
         assert cfg["views"] == "v0" or not no_crops, cfg
         t = mAP(Z["test"], y)
@@ -61,15 +87,19 @@ def run(ds):
         print(f"{ds} {name:5s} test {t:.2f}  vs B0 {t - res['B0']:+.2f} [{lo0:+.2f},{hi0:+.2f}]  vs full "
               f"{t - res['full']:+.2f} [{lof:+.2f},{hif:+.2f}]  {cfg}", flush=True)
     os.makedirs(PRED, exist_ok=True)
-    torch.save(dict(preds=preds, y=y.cpu()), os.path.join(PRED, f"{ds}.pt"))
+    f = os.path.join(PRED, f"{ds}.pt")
+    if names is not None and os.path.exists(f):
+        preds = dict(torch.load(f)["preds"], **preds)
+    torch.save(dict(preds=preds, y=y.cpu()), f)
     return res
 
 
-def versions(datasets, out=None):
+def versions(datasets, out=None, names=None):
     out = out or os.path.join(RESULTS, "versions.json")
     for ds in datasets:
         allr = json.load(open(out)) if os.path.exists(out) else {}
-        allr[ds] = run(ds)
+        r = run(ds, names)
+        allr[ds] = dict(allr.get(ds, {}), **r) if names is not None else r
         os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
         with open(out, "w") as f:
             json.dump(allr, f, indent=1)

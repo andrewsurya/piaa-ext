@@ -16,6 +16,7 @@ def main():
     ap = argparse.ArgumentParser(prog="python -m piaa_ext", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("stage", choices=["extract", "crops", "evaluate", "versions", "all"])
     ap.add_argument("--dataset", nargs="+", required=True, choices=DATASETS)
+    ap.add_argument("--variants", nargs="+", help="versions: run only these (e.g. light_sig light_all3)")
     ap.add_argument("--out", help="result file (default results/final_report.json or results/versions.json)")
     a = ap.parse_args()
     for ds in a.dataset:
@@ -31,7 +32,7 @@ def main():
         evaluate(a.dataset, a.out if a.stage == "evaluate" else None)
     if a.stage in ("versions", "all"):
         from .versions import versions
-        versions(a.dataset, a.out if a.stage == "versions" else None)
+        versions(a.dataset, a.out if a.stage == "versions" else None, a.variants)
 
 
 if __name__ == "__main__":
