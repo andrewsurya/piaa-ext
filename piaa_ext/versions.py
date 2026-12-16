@@ -9,7 +9,8 @@ Improvement groups (evaluate.GROUPS):
 Variants, each selected from the baseline B0 like evaluate's "alone" rows:
   i1, i2, i3, i4   one group on its own (i4 = the crops)
   light            1 + 2 + 3, no crops anywhere (no grid crops, no local [CLS], no local SigLIP2 views)
-  light_sig        light with the [CLS] ensemble fixed to SigLIP2 alone          (the cheapest light configuration)
+  light_sig        light with the [CLS] ensemble fixed to SigLIP2 alone          (ours: one configuration, 1.4x PIAA)
+  i2_sig           improvement 2 alone with the ensemble fixed to SigLIP2 alone
   light_all3       light with the [CLS] ensemble fixed to B/16, CLIP-L/14, EVA02-L and SigLIP2 equally
                    (light chooses its ensemble weights on train: SigLIP2 alone on VOC/COCO, all equally on NUS-WIDE)
 Compared with B0 and with the full version (the ladder's last row, $PIAA_CACHE/preds_final/<ds>.pt from `evaluate`).
@@ -33,7 +34,8 @@ PRED = os.path.join(CACHE, "preds_versions")
 LIGHT = {"text", "bank", "ens", "head", "xi", "es"}
 VARIANTS = {"i1": ({"bank"}, True), "i2": ({"text", "ens", "head"}, True), "i3": ({"xi", "es"}, True),
             "i4": ({"views", "full", "local"}, False), "light": (LIGHT, True)}
-FIXED = {"light_sig": (LIGHT, True, (0, 0, 0, 1)), "light_all3": (LIGHT, True, (0.25, 0.25, 0.25, 0.25))}
+FIXED = {"light_sig": (LIGHT, True, (0, 0, 0, 1)), "light_all3": (LIGHT, True, (0.25, 0.25, 0.25, 0.25)),
+         "i2_sig": ({"text", "ens", "head"}, True, (0, 0, 0, 1))}
 
 
 def search_fixed(D, unl, start, w4):
