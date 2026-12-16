@@ -21,10 +21,11 @@ Test mAP (%). Every choice is made on **training labels only**, and each test se
 | PIAA (paper) | 92.5 | 92.2 | 73.2 | 50.6 | 1× |
 | PIAA + EVA02-L/14 (paper rebuttal) | 93.6 | 93.7 | 80.1 | 49.8 | – |
 | PIAA, batch-fixed, temperatures on train (our baseline B0) | 92.73 | 92.35 | 73.54 | 50.65 | 1× |
-| **Ours** | **94.96** | **94.71** | **80.17** | **56.38** | **≈1.4–3.3×** |
+| **Ours** | **94.96** | **94.71** | **80.17** | **56.38** | see last row |
 | Δ vs. B0 [95% CI] | +2.23 [1.92, 2.53] | +2.36 [2.10, 2.64] | +6.63 [6.43, 6.80] | +5.73 [5.17, 6.10] | |
+| Cost of ours vs. PIAA | 1.4× | 1.4× | 1.4× | 3.3× | |
 
-Cost: time per image relative to PIAA, end to end (JPEG to scores, 2000 COCO test images) on one RTX 4090: PIAA 471 img/s; ours 335 img/s with SigLIP2 as the only extra encoder (the configuration chosen on VOC and COCO, 1.4×) and 142 img/s with all three (NUS-WIDE, 3.3×); with the 60 crops 15.8 img/s (30×) (`tools/bench_e2e.py`, [`results/bench_e2e.json`](results/bench_e2e.json)). PIAA alone is bound by JPEG decoding and its speed varies between runs; an earlier run measured it at 712 img/s, which would make the ratios 2.1×, 5.5× and 45× ([`results/bench_e2e_run1.json`](results/bench_e2e_run1.json)).
+Cost: time per image relative to PIAA. Which extra encoders ours uses is chosen per dataset on training labels: SigLIP2 alone on VOC and COCO, all three on NUS-WIDE. Measured, end to end (JPEG to scores, 2000 COCO test images) on one RTX 4090: PIAA 471 img/s; ours 335 img/s with SigLIP2 only (1.4×) and 142 img/s with all three (3.3×); with the 60 crops 15.8 img/s (30×) (`tools/bench_e2e.py`, [`results/bench_e2e.json`](results/bench_e2e.json)). PIAA alone is bound by JPEG decoding and its speed varies between runs; an earlier run measured it at 712 img/s, which would make the ratios 2.1×, 5.5× and 45× ([`results/bench_e2e_run1.json`](results/bench_e2e_run1.json)).
 
 **Each improvement on its own** (each selected on training labels from B0, like ours):
 
@@ -73,7 +74,7 @@ With much more compute, PIAA's classifier can also look closer and wider: 30 gri
 
 | Test mAP | VOC2007 | VOC2012 | COCO | NUS-WIDE | Cost |
 |---|---|---|---|---|---|
-| Ours | 94.96 | 94.71 | 80.17 | 56.38 | ≈1.4–3.3× |
+| Ours | 94.96 | 94.71 | 80.17 | 56.38 | 1.4× (VOC, COCO), 3.3× (NUS-WIDE) |
 | Ours + 60 test-time crops | 96.32 | 96.31 | 85.68 | 57.08 | ≈30× |
 | Δ from the crops [95% CI] | +1.36 [1.10, 1.62] | +1.60 [1.38, 1.81] | +5.50 [5.36, 5.63] | +0.65 [0.45, 0.86] | |
 
